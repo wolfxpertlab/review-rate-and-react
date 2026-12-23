@@ -126,6 +126,10 @@ type SurveyFormProps = {
   profilePrompts?: ProfilePrompt[];
   /** Re-fetches the scan response (fresh profile prompts). */
   onRefreshPrompts?: () => Promise<void>;
+  /** `about_you.notice`: anonymity text shown above the group questions; null hides it. */
+  aboutNotice?: string | null;
+  /** `about_you.feedback_type` is "employee": anonymous staff wording. */
+  isEmployee?: boolean;
 };
 
 const emptyRR: SurveyRateReactValue = { reaction: null, rating: null };
@@ -208,6 +212,8 @@ const SurveyForm = ({
   reactions = [],
   profilePrompts = [],
   onRefreshPrompts,
+  aboutNotice = null,
+  isEmployee = false,
 }: SurveyFormProps) => {
   const emailMode = (userInfoModes?.email_mode as FieldMode) ?? "off";
   const ageMode = (userInfoModes?.age_mode as FieldMode) ?? "off";
@@ -718,7 +724,13 @@ const SurveyForm = ({
       if (handlePiiError(response)) return;
       await handleSubmitError(response, {
         onBlocked,
-        onRefresh: onRefreshPrompts,
+        onRefresh: async () => {
+          await onRefreshPrompts?.();
+          // e.g. today's question changed while the page was open: bring the
+          // new question into view. Department etc. stay as picked.
+          if (response?.data?.error === "SURVEY_QUESTION_NOT_TODAY")
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        },
       });
       return;
     }
@@ -828,6 +840,10 @@ const SurveyForm = ({
     );
   }
 
+  // An employee survey with a single question (the daily question) needs no
+  // "Question 1" heading.
+  const hideQuestionNumber = isEmployee && sorted.length === 1;
+
   const errorText = (key: string, className = "mt-1.5") =>
     errors[key] ? (
       <p role="alert" className={`${className} text-xs text-red-500`}>
@@ -850,8 +866,14 @@ const SurveyForm = ({
               errors[q.id] ? "border border-red-500" : ""
             }`}
           >
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <p className="font-bold text-[14px]">Question {idx + 1}</p>
+            <div
+              className={`flex items-center justify-between gap-2 ${
+                hideQuestionNumber && !trivia ? "" : "mb-2"
+              }`}
+            >
+              {!hideQuestionNumber && (
+                <p className="font-bold text-[14px]">Question {idx + 1}</p>
+              )}
               {trivia && (
                 <span className="rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[12px] font-semibold">
                   Trivia · just for fun
@@ -942,6 +964,11 @@ const SurveyForm = ({
       })}
 
       <div className="mt-6">
+          {aboutNotice && (
+            <p className="mb-4 text-[13px] leading-snug text-placeholder whitespace-pre-line">
+              {aboutNotice}
+            </p>
+          )}
           {profilePrompts.map((p) => (
             <ProfilePromptField
               key={p.field_id}
@@ -1158,7 +1185,11 @@ const SurveyForm = ({
           <textarea
             ref={descriptionRef}
             id="survey-desc"
-            placeholder="Tell us more (optional). You can name a staff member who helped you."
+            placeholder={
+              isEmployee
+                ? "Tell us more (optional)"
+                : "Tell us more (optional). You can name a staff member who helped you."
+            }
             maxLength={TEXT_MAX}
             value={description}
             onChange={(e) => {

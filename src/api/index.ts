@@ -194,6 +194,19 @@ export const getVisitTypeOptions = (data: any): AboutOption[] =>
 export const getBudgetOptions = (data: any): AboutOption[] =>
   getAboutOptions(data, "budget");
 
+// `about_you.notice`: the anonymity text shown above the group questions, as
+// plain text. null / blank → nothing is shown.
+export const getAboutNotice = (data: any): string | null => {
+  const n = data?.about_you?.notice;
+  return typeof n === "string" && n.trim() ? n.trim() : null;
+};
+
+// `about_you.feedback_type`, e.g. "employee" for a staff survey.
+export const getFeedbackType = (data: any): string | null =>
+  typeof data?.about_you?.feedback_type === "string"
+    ? data.about_you.feedback_type
+    : null;
+
 // The per-prompt modes. Most live under `user_info_modes`; ethnicity_mode and
 // race_mode may also come top-level on the scan response, so fall back to those.
 export const getUserInfoModes = (data: any) => ({
