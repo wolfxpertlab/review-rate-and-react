@@ -49,6 +49,10 @@ const ScanQr = () => {
   // Set when the API answers 403: the slug is valid but the QR isn't taking
   // responses right now. Takes precedence over any cached page below.
   const [closed, setClosed] = useState<QrClosed | null>(null);
+  // `qr_code_id` of a survey scan, taken only from this visit's network
+  // response (never the cached page or the URL), and sent back on submit so
+  // the answer records which printed code it came from.
+  const [scanQrCodeId, setScanQrCodeId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +90,7 @@ const ScanQr = () => {
       if (result?.status === "ok") {
         setClosed(null);
         setData(result.data);
+        setScanQrCodeId(result.data?.qr_code_id ?? null);
         saveQrData(slug, result.data);
         if ((!cached || cachedClosed) && saved) {
           setSubmission(saved.payload);
@@ -121,12 +126,24 @@ const ScanQr = () => {
   }, [slug]);
 
   // Re-fetch the scan response, e.g. after the server rejects a respondent-group
-  // option the business just removed, so the form re-renders fresh prompts.
+  // option the business just removed, or the daily question changed while the
+  // page was open, so the form re-renders fresh questions / prompts. The form
+  // stays mounted, so answers already picked (e.g. Department) are kept.
   const refreshScan = async () => {
     const result = await getScanQr(slug);
     if (result.status === "ok") {
       setData(result.data);
+      setScanQrCodeId(result.data?.qr_code_id ?? null);
       saveQrData(slug, result.data);
+    } else if (result.status === "closed") {
+      handleBlocked({
+        kind: "closed",
+        code: result.code,
+        message: result.message,
+        ...(result.details ? { details: result.details } : {}),
+      });
+    } else if (result.status === "not_found") {
+      handleBlocked({ kind: "not_found" });
     }
   };
 
@@ -215,6 +232,7 @@ const ScanQr = () => {
           <SurveyForm
             onSubmitted={handleSubmitted}
             surveyId={surveyId}
+            qrCodeId={scanQrCodeId}
             slug={slug}
             initialSubmission={submission}
             questions={survey?.questions ?? []}

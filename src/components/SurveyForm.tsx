@@ -101,6 +101,8 @@ const profileKey = (fieldId: string) => `profile:${fieldId}`;
 type SurveyFormProps = {
   onSubmitted?: () => void;
   surveyId: string;
+  /** The printed QR scanned this visit (`qr_code_id` of the scan); null for a survey's own link. */
+  qrCodeId?: string | null;
   slug: string;
   initialSubmission?: SurveySubmission | null;
   questions: SurveyQuestion[];
@@ -191,6 +193,7 @@ const RadioDot = ({ checked }: { checked: boolean }) => (
 const SurveyForm = ({
   onSubmitted,
   surveyId,
+  qrCodeId,
   slug,
   initialSubmission,
   questions,
@@ -681,6 +684,7 @@ const SurveyForm = ({
     const response: any = await submitReview({
       kind: "survey",
       survey_id: surveyId,
+      ...(qrCodeId ? { qr_code_id: qrCodeId } : {}),
       completion_ms: msSince(startedAt),
       answers: builtAnswers,
       ...(descriptionMode !== "off" && trimmedDescription

@@ -334,6 +334,9 @@ export type SurveyAnswer = {
 export type SurveyReviewPayload = {
   kind: "survey";
   survey_id: string;
+  // The printed QR that was scanned (daily-question codes). Copied from this
+  // visit's scan response; left out for a survey's own link.
+  qr_code_id?: string;
   // Time from form open to submit, in milliseconds.
   completion_ms?: number;
   description?: string;
@@ -386,6 +389,8 @@ export const PII_FIELD_ERROR_KEYS: Record<string, string> = {
 export const REVIEW_DESCRIPTION_REQUIRED = "REVIEW_DESCRIPTION_REQUIRED";
 // 400 when a survey answer is missing its emoji / points.
 export const REVIEW_ANSWER_REACTION_REQUIRED = "REVIEW_ANSWER_REACTION_REQUIRED";
+// 400 when the sent qr_code_id doesn't show this survey.
+export const REVIEW_QR_SURVEY_MISMATCH = "REVIEW_QR_SURVEY_MISMATCH";
 // 400 when the chosen reaction was turned off by the vendor.
 export const REACTION_NOT_AVAILABLE = "REACTION_NOT_AVAILABLE";
 
@@ -428,6 +433,7 @@ export type SubmitErrorAction =
   | { type: "toast"; message: string };
 
 const STALE_FORM_CODES = new Set([
+  REVIEW_QR_SURVEY_MISMATCH,
   "REVIEW_ANSWER_TYPE_MISMATCH",
   "REVIEW_ANSWER_OPTION_INVALID",
   "REVIEW_ANSWER_QUESTION_MISMATCH",
@@ -465,7 +471,7 @@ export const classifySubmitError = (response: any): SubmitErrorAction => {
   if (code === "SURVEY_QUESTION_NOT_TODAY")
     return {
       type: "refresh",
-      message: "Today's question has changed. Please answer the new one.",
+      message: "A new question just opened. Please answer today's question.",
     };
   if (code === "QR_NOT_FOUND" || code === "SURVEY_NOT_FOUND")
     return { type: "blocked", state: { kind: "not_found" } };
